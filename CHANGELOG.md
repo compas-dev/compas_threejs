@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Real COMPAS 3 backend fixture for the companion TypeScript browser integration suite.
+
 ### Changed
+
+- Preserve Brep display-mesh GUIDs on updates so regeneration replaces the existing object and removal remains reliable.
+- Do not persist transform deltas already incorporated into geometry snapshots, preventing double transforms after reconnect.
 
 ### Removed
 

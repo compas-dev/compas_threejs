@@ -41,3 +41,15 @@ The viewer runs until interrupted with `Ctrl+C`.
 ## License
 
 MIT, copyright COMPAS Association. See [LICENSE](LICENSE).
+
+## COMPAS 3 development migration
+
+The `compas3` branch accepts core Breps through the
+compas_brep provider and converts new curves/surfaces to supported Polyline/Mesh
+wire objects while retaining identity for callbacks. `occ` is an optional extra;
+the framework default supplies the backend where available.
+
+The pinned frontend candidate must be published before the Python release's
+pre-build hook runs. For local development use `invoke sync-frontend` or the
+framework's standalone frontend helper. The framework web qualification command
+bundles the local frontend and tests the installed server's asset mount.

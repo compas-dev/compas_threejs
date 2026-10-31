@@ -17,22 +17,19 @@ FRONTEND_DEST = Path("src/compas_threejs/viewer/frontend")
 def _npm_executable():
     npm = shutil.which("npm")
     if not npm:
-        raise FileNotFoundError(
-            "npm was not found on PATH. Install Node.js (see compas_threejs_ts's "
-            "package.json 'engines' for the required version) before running this task."
-        )
+        raise FileNotFoundError("npm was not found on PATH. Install Node.js (see compas_threejs_ts's package.json 'engines' for the required version) before running this task.")
     return npm
 
 
 @task
-def sync_frontend(c):
+def sync_frontend(c, frontend_repo="../compas_threejs_ts"):
     """Build the frontend from a sibling ../compas_threejs_ts checkout and copy it in.
 
     For local iteration when developing both repos side by side: always builds
     whatever is currently checked out there, ignoring FRONTEND_VERSION. Use
     `invoke pre-build` to reproduce exactly what a release build will bundle.
     """
-    frontend_repo = Path("../compas_threejs_ts/")
+    frontend_repo = Path(frontend_repo)
     npm = _npm_executable()
 
     print("Building frontend...")

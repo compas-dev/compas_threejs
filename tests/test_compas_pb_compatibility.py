@@ -87,7 +87,7 @@ class CompasPbCompatibilityTest(unittest.TestCase):
         self.assertEqual(delta_message["type"], "apply_transform")
         self.assertEqual(delta_message["guid"], str(point.guid))
         self.assertEqual(delta_message["matrix"], translation.matrix)
-        self.assertTrue(delta_persist)
+        self.assertFalse(delta_persist)
         self.assertTrue(delta_broadcast)
 
         snapshot_binary, snapshot_obj_id, snapshot_persist, _, _, snapshot_broadcast = fake_app.outbox._queue[1]

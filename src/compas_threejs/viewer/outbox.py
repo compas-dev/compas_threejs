@@ -90,7 +90,10 @@ class Outbox:
         # while disconnected and get stuck showing a spinner forever. See Workspace.
         # start_spinner/stop_spinner, which pass the stable obj_id="spinner" that makes
         # each call overwrite the previous one instead of piling up as separate entries.
-        persist = dispatch != "ui" and not is_remove
+        # Transform deltas are already baked into the refreshed geometry snapshot.
+        # Replaying them would apply the same movement a second time.
+        is_transform = dispatch == "handle_geometry" and message.get("type") == "apply_transform"
+        persist = dispatch != "ui" and not is_remove and not is_transform
         self.send_bytes(binary_data, obj_id or "", persist=persist, workspace_id=workspace_id, remove_key=remove_key)
 
     def forget(self, key, *, workspace_id: str = "main"):

@@ -1,18 +1,43 @@
 import webbrowser
 from enum import IntEnum
+from math import isfinite
 from typing import Optional
 from typing import Union
 from urllib.parse import quote
 
 import compas_pb
 from compas.colors import Color
+from compas.geometry import Arc
+from compas.geometry import Brep as CoreBrep
+from compas.geometry import Circle
+from compas.geometry import Curve
+from compas.geometry import PlanarRegion
 from compas.geometry import Point
+from compas.geometry import PolygonalSurface
+from compas.geometry import Surface
 from compas.geometry import Transformation
 from compas_brep import Brep
 from rich.console import Console
 
 from compas_threejs.lights.ambientlight import AmbientLight
 from compas_threejs.lights.sunlight import Sunlight
+
+
+def _display_geometry(geometry):
+    """Convert new core types to supported wire primitives, retaining identity."""
+    if isinstance(geometry, Curve) and not isinstance(geometry, (Arc, Circle)):
+        domain = None if all(isfinite(t) for t in geometry.domain) else (-1.0, 1.0)
+        display = geometry.to_polyline(domain=domain)
+    elif isinstance(geometry, Surface):
+        display = geometry.to_tessellation().to_mesh()
+    elif isinstance(geometry, (PolygonalSurface, PlanarRegion)):
+        display = geometry.to_mesh()
+    else:
+        return geometry
+    display._guid = geometry.guid
+    display.name = geometry.name
+    return display
+
 
 console = Console()
 
@@ -335,9 +360,9 @@ class Workspace:
         # object registered against its guid, so pick/action callbacks receive the Brep
         # the caller added rather than the internal viewmesh.
         original_geometry = geometry
-        if isinstance(geometry, Brep):
+        if isinstance(geometry, (CoreBrep, Brep)):
             brep_id = geometry.guid
-            brep_viewmesh = geometry.to_viewmesh()
+            brep_viewmesh = geometry.to_tesselation()[0] if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
             # Keyed by (workspace, brep guid), not just the brep guid: a Brep's `.geometry`
             # is typically cached, so the *same* Brep instance can legitimately be added to
             # more than one workspace (e.g. the main scene and a per-element viewer) - each
@@ -348,7 +373,7 @@ class Workspace:
             geometry = brep_viewmesh
 
         obj_id = geometry.guid
-        binary_data = compas_pb.pb_dump_bts(geometry)
+        binary_data = compas_pb.pb_dump_bts(_display_geometry(geometry))
         self.app.outbox.send_bytes(binary_data, obj_id, workspace_id=self.workspace_id)
 
         if material:
@@ -382,13 +407,18 @@ class Workspace:
         obj_id = geometry.guid
 
         # If the geometry is a Brep get its respective viewmesh
-        if isinstance(geometry, Brep):
+        if isinstance(geometry, (CoreBrep, Brep)):
             viewmesh = self.app.inbox.brep_viewmesh_registry.get((self.workspace_id, geometry.guid))
             if viewmesh:
                 obj_id = viewmesh.guid
-            geometry = geometry.to_viewmesh()
+            brep_id = geometry.guid
+            geometry = geometry.to_tesselation()[0] if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
+            # The frontend replaces by the GUID inside the payload, not the outbox key.
+            # Retain that identity when regenerating a Brep's display mesh.
+            geometry._guid = obj_id
+            self.app.inbox.brep_viewmesh_registry[(self.workspace_id, brep_id)] = geometry
 
-        binary_data = compas_pb.pb_dump_bts(geometry)
+        binary_data = compas_pb.pb_dump_bts(_display_geometry(geometry))
         self.app.outbox.send_bytes(binary_data, obj_id, workspace_id=self.workspace_id)
 
     def transform_geometry(self, geometry, transformation: Transformation):
@@ -407,7 +437,7 @@ class Workspace:
         """
         obj_id = geometry.guid
 
-        if isinstance(geometry, Brep):
+        if isinstance(geometry, (CoreBrep, Brep)):
             # A Brep's displayed viewmesh is a cached mesh generated independently
             # of the Brep's own frame (see add_geometry/update_geometry) - a rigid
             # transform on the Brep doesn't rigidly move that cached mesh, so
@@ -426,14 +456,14 @@ class Workspace:
         # that connects after this call sees the object where it actually is -
         # without re-broadcasting the full geometry to clients that already applied
         # the small delta above live.
-        binary_data = compas_pb.pb_dump_bts(geometry)
+        binary_data = compas_pb.pb_dump_bts(_display_geometry(geometry))
         self.app.outbox.send_bytes(binary_data, obj_id, workspace_id=self.workspace_id, broadcast=False)
 
     def remove_object(self, geometry):
         """Removes a geometry object from this workspace."""
         # If the geometry is a Brep, remove its viewmesh from the registry
         brep_id = None
-        if isinstance(geometry, Brep):
+        if isinstance(geometry, (CoreBrep, Brep)):
             brep_id = geometry.guid
             viewmesh = self.app.inbox.brep_viewmesh_registry.get((self.workspace_id, brep_id))
             if viewmesh:
@@ -497,7 +527,7 @@ class Workspace:
 
     def _displayed(self, geometry):
         """The object the frontend shows for `geometry`: a Brep's viewmesh, if it has one."""
-        if isinstance(geometry, Brep):
+        if isinstance(geometry, (CoreBrep, Brep)):
             viewmesh = self.app.inbox.brep_viewmesh_registry.get((self.workspace_id, geometry.guid))
             if viewmesh:
                 return viewmesh
