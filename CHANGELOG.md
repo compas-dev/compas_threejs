@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Workspace.add_geometry` accepts `compas.geometry.GaussianSplats`, which compas_pb sends as an SPZ file and the frontend renders with Spark.
 - Real COMPAS 3 backend fixture for the companion TypeScript browser integration suite.
 
 ### Changed

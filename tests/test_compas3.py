@@ -55,3 +55,22 @@ def test_brep_update_retains_render_identity_and_removes_latest_mesh(external):
     app.main.remove_object(item)
     command = pb_load_bts(app.outbox._queue[0][0])
     assert command["guid"] == str(initial.guid)
+
+
+def test_gaussian_splats_are_sent_as_spz():
+    import numpy as np
+
+    from compas_threejs.viewer.app import App
+
+    rng = np.random.default_rng(7)
+    rotations = rng.normal(size=(20, 4))
+    rotations /= np.linalg.norm(rotations, axis=1, keepdims=True)
+    splats = g.GaussianSplats(rng.uniform(-1, 1, (20, 3)), rng.uniform(0.01, 0.1, (20, 3)), rotations, rng.uniform(0, 1, 20), rng.uniform(-0.5, 0.5, (20, 4, 3)), name="scan")
+    app = App()
+    guid = app.main.add_geometry(splats)
+    sent = pb_load_bts(app.outbox._queue[-1][0])
+    assert isinstance(sent, g.GaussianSplats)
+    assert str(sent.guid) == guid
+    assert sent.name == "scan"
+    assert len(sent) == 20 and sent.degree == 1
+    assert app.inbox.geometry_registry[guid] is splats
