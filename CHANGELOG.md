@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Preserve Brep display-mesh GUIDs on updates so regeneration replaces the existing object and removal remains reliable.
 - Do not persist transform deltas already incorporated into geometry snapshots, preventing double transforms after reconnect.
 
+### Fixed
+
+* Fixed adding and updating a core `Brep`, which called the nonexistent `Brep.to_tesselation` instead of converting `Brep.to_tessellation()` to a mesh.
+
 ### Removed
 
 
