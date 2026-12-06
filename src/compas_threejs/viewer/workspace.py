@@ -362,7 +362,7 @@ class Workspace:
         original_geometry = geometry
         if isinstance(geometry, (CoreBrep, Brep)):
             brep_id = geometry.guid
-            brep_viewmesh = geometry.to_tesselation()[0] if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
+            brep_viewmesh = geometry.to_tessellation().to_mesh() if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
             # Keyed by (workspace, brep guid), not just the brep guid: a Brep's `.geometry`
             # is typically cached, so the *same* Brep instance can legitimately be added to
             # more than one workspace (e.g. the main scene and a per-element viewer) - each
@@ -412,7 +412,7 @@ class Workspace:
             if viewmesh:
                 obj_id = viewmesh.guid
             brep_id = geometry.guid
-            geometry = geometry.to_tesselation()[0] if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
+            geometry = geometry.to_tessellation().to_mesh() if isinstance(geometry, CoreBrep) else geometry.to_viewmesh()
             # The frontend replaces by the GUID inside the payload, not the outbox key.
             # Retain that identity when regenerating a Brep's display mesh.
             geometry._guid = obj_id
