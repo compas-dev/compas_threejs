@@ -127,3 +127,36 @@ app = App(session_store=RedisSessionStore("redis://localhost:6379/0"), session_t
 ```
 
 `docker compose up -d redis` starts one for development and tests (`docker-compose.yml`).
+
+## Who a message reaches
+
+The open WebSockets are kept by session and by workspace (`ConnectionManager`), so a
+message can reach one workspace, one session, or everyone. Messages kept for replay (the
+scene, a plugin's state) are kept the same way, and replayed to a tab that connects or
+reconnects.
+
+```mermaid
+flowchart TB
+    subgraph E["everyone: every session, and sessions that start later"]
+        subgraph S["one session: every workspace of one browser"]
+            subgraph W["one workspace: its tabs"]
+                T1(["tab"])
+                T2(["tab"])
+            end
+            W2["another workspace"]
+        end
+        S2["another session"]
+    end
+```
+
+**One rule decides the reach:** code that runs while handling a client's message affects
+that client's session; code that runs outside of one (at startup, in `attached()`)
+affects everyone. What the default session sends is everyone's, so what `app.py` adds at
+startup reaches every session, and is replayed to new ones.
+
+| Call | Inside a session | Outside (startup) |
+|---|---|---|
+| `Workspace.add_geometry(...)`, `send(..., workspace=w)` | that workspace's tabs | that workspace's tabs |
+| `Plugin.send_all(...)` | every workspace of this session | everyone |
+| `Plugin.send_everyone(...)` | everyone | everyone |
+| `Plugin.notify(..., workspace="all")` | every tab of this session | everyone |
