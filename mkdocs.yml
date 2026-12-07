@@ -132,6 +132,7 @@ nav:
     - Get Started:
           - Installation: installation.md
           - Remote Viewer: remote.md
+          - State and Sessions: sessions.md
           - Shortcuts: shortcuts.md
     - Tutorials:
           - Basic Geometry: tutorials/basic_geometry.md
