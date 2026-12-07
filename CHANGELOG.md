@@ -14,12 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `SessionStore`, `MemorySessionStore` and `RedisSessionStore` (extra `sessions`), `App(session_store=..., session_timeout=...)`, and a `docker-compose.yml` with Redis.
 * Added `ConnectionManager`: open WebSockets and replayed messages by session and workspace.
 * Added `App(sessions=True)`: each browser its own session, found from the cookie `compas_threejs_session` (`SessionMiddleware`, HTTP and WebSocket). Added `App.authorize_session`, `Remote(session=...)`, expiry of idle sessions, `examples/sessions.py` and a Docker setup.
+* Added copies on edit: a session changing an object added at startup gets its own copy (`State.own`, `State.own_material`).
+* Added plugin data per session: `Plugin.session_state`, `Plugin.inherit_state`, `Plugin.state`, `Plugin.everyone`, `Plugin.new_session`, `Plugin.end_session`, and `per_session` for plugin attributes.
 
 ### Changed
 
 * Changed `App.workspaces` and the `Inbox` registries (`geometry_registry`, `buttons`, ...) into views onto the App's `State`.
 * Changed `App.on_message` to bind the message's session and workspace for every message, not only plugin messages. Buttons and actions registered in `app.py` are every session's.
 * Changed `Plugin.send_all` and `Plugin.notify(workspace="all")` to reach the current session's tabs from inside a session, and everyone outside of one.
+* Changed `Plugin.hide`, `show`, `disable` and `enable` to act on the current session inside one, and on everyone outside.
 
 ### Removed
 

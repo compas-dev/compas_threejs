@@ -266,3 +266,147 @@ Open the viewer in two browsers (or a normal and a private window): the box adde
 startup is in both; "Add a sphere" adds one for the clicking browser only. With the
 session records in Redis, in Docker: `docker compose up --build`, then open
 http://127.0.0.1:9001.
+
+## What app.py adds is everyone's: copied when a session changes it
+
+Every session sees what `app.py` adds at startup, without copying it: each session's
+`State` reads through to the default session's (`state.shared`). The first time a session
+changes one of those objects (a gizmo move, a colour edit, an object action,
+`Workspace.transform_geometry`), it gets **its own copy, with the same guid**, so the
+browser swaps it in that session's tabs only.
+
+```mermaid
+flowchart LR
+    subgraph before["Before"]
+        A1["session A"] -- reads --> E1[("everyone's box")]
+        B1["session B"] -- reads --> E1
+    end
+    subgraph after["After A moves the box"]
+        A2["session A"] --> C2["A's own copy<br/>same guid, moved"]
+        B2["session B"] -- reads --> E2[("everyone's box<br/>unchanged")]
+    end
+    before --> after
+```
+
+Code that changes an object from inside a session takes it from `State.own(guid)`, or
+`State.own_material(guid)` for the material only:
+
+```python
+box = current_state().own(guid)  # this session's copy, made the first time
+box.transform(T)
+```
+
+Without sessions, objects are changed in place, as before.
+
+Two limits: code that changes everyone's object **in place** from a session, instead of
+through `own`, changes it for everyone. And a later change to everyone's object (from
+`app.loop`, say) reaches every session, including those holding their own copy.
+
+The reach rule applies to a plugin's buttons too: `hide`, `show`, `disable` and `enable`
+inside a session change that session's buttons only, starting from everyone's.
+
+## Writing a plugin for sessions
+
+A plugin is **one object for every session**. Of each attribute, ask: is it the same for
+everyone? Then keep it on `self` (settings, callbacks, links to other plugins). Does it
+belong to one client? Then keep it in the session.
+
+```mermaid
+flowchart TD
+    Q{"Is the value the same<br/>for every client?"}
+    Q -- yes --> Self["self.attribute"]
+    Q -- "no, one value" --> St["session_state() + self.state"]
+    Q -- "no, several attributes" --> PS["name = per_session(default)"]
+    St --> I{"Start from what<br/>app.py set up?"}
+    PS --> I
+    I -- yes --> Inh["inherit_state(everyone)<br/>per_session(..., inherit=...)"]
+    I -- no --> Fresh["a fresh value per session"]
+```
+
+**One value:** `session_state()` returns a new session's data; `self.state` is the current
+session's.
+
+```python
+class Views(Plugin):
+    def session_state(self):  # a new session starts with this
+        return []
+
+    def inherit_state(self, everyone):  # optional: start from what app.py set up
+        return list(everyone)
+
+    @action("save")
+    def save(self, data, workspace):
+        self.state.append(data)  # this session's list
+```
+
+**Several attributes:** declare them with `per_session` on the class, and read and set them
+like any attribute.
+
+```python
+from compas_threejs.viewer import per_session
+
+class Draw(Plugin):
+    _history = per_session(None)           # each session starts with None
+    _deleted = per_session(dict)           # ... with a new dict
+    _snap = per_session(set, inherit=set)  # ... with a copy of everyone's
+
+    def snap_reset(self):
+        self._snap = set(Draw._snap.everyone(self))  # back to everyone's value
+```
+
+Outside of a session, `self.state` and `per_session` attributes are everyone's (the
+default session's). Set before the plugin is added to an App, they become everyone's then.
+So a plugin written for sessions also runs unchanged in a script without them.
+
+### What to keep in mind
+
+1. **No client data on `self`.** The plugin object is shared: an attribute set in a handler
+   is seen by every browser. Pass a callable (`dict`, `list`) as a default, never a shared
+   mutable value.
+2. **Decide where a session starts:** empty, or from what `app.py` set up
+   (`inherit_state`, `inherit=`). Copy everyone's value; don't share it.
+3. **Change everyone's geometry through `State.own`** (or `own_material`), never in place.
+4. **Threads and timers have no session.** Start them with `current_session().bind(fn)`, or
+   let them touch only shared data and use `send_everyone`.
+5. **Choose the reach on purpose.** Inside a handler, `send_all` reaches this session; what
+   is the same for everyone (a clock, the weather) goes with `send_everyone`.
+6. **Use the hooks.** `new_session(session)` and `end_session(session)` run with the session
+   bound; free files, models and caches in `end_session`.
+7. **HTTP routes are per session too.** The session is bound for plugin routes, so a route
+   reads `self.state`. Don't keep one session's object in a closure made at startup.
+8. **Big models: one copy per session, made when first needed**, not at startup.
+9. **Don't name a method `state`**: it hides `Plugin.state`.
+10. **Test with two sessions:**
+
+    ```python
+    app = App()
+    app.plugins = [plugin]
+    a, b = app.sessions.create(), app.sessions.create()
+    app.on_message(json.dumps(message).encode("utf-8"), "main", session=a)
+    with b.active():
+        assert plugin.state == plugin.session_state()  # b saw nothing of a
+    ```
+
+### What the plugins keep per session
+
+The plugins of `compas_threejs_plugins` and `compas_threejs_timber`, as adapted on their
+`feature/sessions` branches:
+
+| Plugin | Per session | Starts from everyone's |
+|---|---|---|
+| Views | saved views | yes |
+| Essentials | locked objects | yes |
+| IO | last imported meshes | no |
+| Layers | layers (shown, ghosted, colors, locked, isolated), objects; restyling copies the material | yes |
+| Draw | drawn, deleted, claimed objects, edits, history, snap and lengths settings | settings |
+| Weather | nothing: the weather is everyone's, sent with `send_everyone` | - |
+| Pixels, Wizard | nothing: app settings | - |
+| Timber, its editors | the model and everything shown of it, element apps, drafts | its own copy of the model, made on the session's first Timber action |
+
+## Is this multi-tenancy?
+
+For the data, yes: one App instance and one set of plugin objects serve several clients,
+and each client's data is kept apart. A tenant is a session: a browser with its tabs, or a
+`Remote`. The separation is by convention, inside one Python process, not a security
+boundary: it holds as long as the core and every plugin keep a client's data in its
+session.
