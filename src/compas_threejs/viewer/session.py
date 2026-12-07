@@ -47,7 +47,7 @@ class Session:
 
     def __init__(self, session_id: str, created: Optional[float] = None):
         self.id = session_id
-        self.state = State()
+        self.state = State(session_id)
         self.created = created if created is not None else time.time()
         self.last_seen = self.created
         self.connections = 0
