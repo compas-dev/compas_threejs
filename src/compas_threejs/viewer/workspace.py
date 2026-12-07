@@ -67,7 +67,7 @@ class Workspace:
     def __init__(self, app, workspace_id: str = "main", state=None):
         self.app = app
         self.workspace_id = workspace_id
-        # The `State` this workspace belongs to, where what it shows is
+        # The `State` of the session this workspace belongs to, where what it shows is
         # registered - by default the one its app's inbox resolves with.
         if state is None:
             inbox = getattr(app, "inbox", None)

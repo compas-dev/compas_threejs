@@ -27,15 +27,15 @@ class Inbox:
     """Routes messages coming in from the frontend to their handlers.
 
     The registries it resolves them with - guid to geometry, material, callback - are the
-    App's `State`: the attributes below are views onto them, kept under their old names for
-    the code that reads them.
+    current session's (see `State`): the attributes below are views onto them, kept under
+    their old names for the code that reads them.
     """
 
     def __init__(self, app=None):
         self.app = app  # back-reference to the owning App, used to reach Workspace.update_geometry
-        # Without an App (a `Remote`, a test's stand-in), the registries are this inbox's own.
-        state = getattr(app, "_state", None)
-        self._state = state if isinstance(state, State) else State()
+        # Without an App with sessions (a `Remote`, a test's stand-in), the registries are
+        # this inbox's own.
+        self._state = None if getattr(app, "sessions", None) is not None else State()
 
         self._handlers = {
             "ui_callback": self._handle_ui_callback,
@@ -51,8 +51,8 @@ class Inbox:
 
     @property
     def state(self) -> State:
-        """The `State` whose registries this resolves with: the App's."""
-        return self._state
+        """The `State` whose registries this resolves with: the current session's."""
+        return self._state if self._state is not None else self.app.sessions.current().state
 
     @property
     def buttons(self):
