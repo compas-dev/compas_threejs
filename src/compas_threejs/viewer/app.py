@@ -12,6 +12,7 @@ from .inbox import Inbox
 from .outbox import Outbox
 from .plugin import Plugin
 from .server import AppServer
+from .state import State
 from .workspace import CameraView
 from .workspace import Workspace
 
@@ -98,6 +99,9 @@ class App:
         self.websocket_port = websocket_port
         self.websocket_server_thread = None
 
+        # Everything the clients have: workspaces and the registries of what they show.
+        self._state = State()
+
         self.server = AppServer(frontend_dir=frontend_dir)
         self.outbox = Outbox(self.server)
         self.inbox = Inbox(self)
@@ -113,8 +117,7 @@ class App:
         self._loop = None
         self._default_lighting = True
 
-        # Workspaces
-        self.workspaces = {}
+        # Workspaces: the main one exists from the start
         self.main = self.get_workspace("main")
 
     def __enter__(self):
@@ -125,10 +128,15 @@ class App:
 
     # ---- WORKSPACES ---------------------------------------------------------------------------
 
+    @property
+    def workspaces(self) -> dict:
+        """The workspaces, by id (kept in the App's `State`)."""
+        return self._state.workspaces
+
     def get_workspace(self, workspace_id: str) -> Workspace:
         """Gets or creates an isolated workspace viewport."""
         if workspace_id not in self.workspaces:
-            self.workspaces[workspace_id] = Workspace(self, workspace_id)
+            self.workspaces[workspace_id] = Workspace(self, workspace_id, self._state)
         return self.workspaces[workspace_id]
 
     # ---- ATTRIBUTES (forwarded to the main workspace) ------------------------------------------

@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added `compas_threejs.viewer.State`: a client's workspaces and the registries of what they show (geometry, materials, metadata, object actions, buttons, actions), in one place. `Workspace.state` is the `State` it registers into.
+
 ### Changed
+
+* Changed `App.workspaces` and the `Inbox` registries (`geometry_registry`, `buttons`, ...) into views onto the App's `State`.
 
 ### Removed
 
