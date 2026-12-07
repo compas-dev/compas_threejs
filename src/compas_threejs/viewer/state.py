@@ -1,18 +1,20 @@
-"""A client's data: its workspaces and the registries of what they show.
+"""A client's data: its workspaces, what they show, and the plugins' data.
 
-One place for what used to be spread over `Inbox` (the registries) and `App` (the
-workspaces), so that it can later be kept once per client.
+The registries map what the browser refers to (a guid) to the live Python objects. Each
+session has one `State` (see `session.py`).
 """
+
+from __future__ import annotations
 
 import threading
 
+DEFAULT_SESSION_ID = "default"
+
 
 class State:
-    """Everything a client of the App has: its workspaces and the registries of what they show.
+    """Everything one client has: its workspaces, what they show, and the plugins' data.
 
-    The registries map what the browser refers to (a guid) to the live Python objects. The
-    App keeps one; every workspace registers what it shows into it, and the `Inbox` resolves
-    incoming messages with it.
+    The registries map what the browser refers to (a guid) to the live Python objects.
     """
 
     def __init__(self):
@@ -24,6 +26,7 @@ class State:
         self.buttons = {}  # action guid -> callable, for UI elements and object actions
         self.actions = {}  # action name -> callable, see `App.register_action`
         self.brep_viewmeshes = {}  # (workspace id, brep guid) -> the mesh shown for it
+        self.plugins = {}  # plugin name -> that plugin's data for this client
         self.lock = threading.Lock()  # guards geometry mutation against concurrent App.loop callbacks
 
     # ---- REGISTRATION (by Workspace, when something is sent out) ------------------------------

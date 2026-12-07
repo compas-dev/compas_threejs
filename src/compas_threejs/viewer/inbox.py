@@ -1,4 +1,5 @@
 import json
+from collections import ChainMap
 
 from compas.colors import Color
 from compas.geometry import Box
@@ -27,15 +28,15 @@ class Inbox:
     """Routes messages coming in from the frontend to their handlers.
 
     The registries it resolves them with - guid to geometry, material, callback - are the
-    App's `State`: the attributes below are views onto them, kept under their old names for
-    the code that reads them.
+    current session's (see `State`): the attributes below are views onto them, kept under
+    their old names for the code that reads them.
     """
 
     def __init__(self, app=None):
         self.app = app  # back-reference to the owning App, used to reach Workspace.update_geometry
-        # Without an App (a `Remote`, a test's stand-in), the registries are this inbox's own.
-        state = getattr(app, "_state", None)
-        self._state = state if isinstance(state, State) else State()
+        # Without an App with sessions (a `Remote`, a test's stand-in), the registries are
+        # this inbox's own.
+        self._state = None if getattr(app, "sessions", None) is not None else State()
 
         self._handlers = {
             "ui_callback": self._handle_ui_callback,
@@ -51,12 +52,23 @@ class Inbox:
 
     @property
     def state(self) -> State:
-        """The `State` whose registries this resolves with: the App's."""
-        return self._state
+        """The `State` whose registries this resolves with: the current session's."""
+        return self._state if self._state is not None else self.app.sessions.current().state
+
+    def _shared(self, name):
+        """The current session's registry `name`, falling back to the default session's: what
+        was registered outside of any session (at startup, in app.py) is everyone's. Writes
+        go to the current session's."""
+        state = self.state
+        default = self.app.sessions.default.state if self._state is None else state
+        if state is default:
+            return getattr(state, name)
+        return ChainMap(getattr(state, name), getattr(default, name))
 
     @property
     def buttons(self):
-        return self.state.buttons
+        """Callbacks by guid: UI elements and object actions - the session's, then everyone's."""
+        return self._shared("buttons")
 
     @property
     def geometry_registry(self):
@@ -80,7 +92,8 @@ class Inbox:
 
     @property
     def action_registry(self):
-        return self.state.actions
+        """Callables by action name (see `register_action`) - the session's, then everyone's."""
+        return self._shared("actions")
 
     @property
     def lock(self):
