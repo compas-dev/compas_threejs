@@ -1,8 +1,8 @@
-# State and sessions
+# Sessions
 
-Everything a client of the App has is kept in one `State`: its workspaces and the
-registries of what they show. This is what lets one App serve several clients, each with
-a `State` of its own (sessions).
+One running App can serve several clients at once, each with its own data, while `app.py`
+and the plugins stay one instance for everyone. Each client is a **session** with its own
+**`State`**.
 
 ## State: everything a client has
 
@@ -41,3 +41,89 @@ app.workspaces is state.workspaces    # True
 ```
 
 Nothing changes in behaviour: one App still has one `State`, shared by every browser tab.
+
+## Sessions: a State for each client
+
+A **session** is one client of the App: a browser, with all its tabs, or a `Remote`. Each
+session has its own `State`. The App and its plugins stay **one instance for everyone**;
+only the session changes.
+
+```mermaid
+flowchart TD
+    App["App + plugins<br/>one instance, the same code for everyone"]
+    App --> SM["app.sessions: SessionManager"]
+    SM --> D["default session<br/>everyone's, never expires"]
+    SM --> A["session A"]
+    SM --> B["session B"]
+    A --> SA["State"]
+    B --> SB["State"]
+    D --> SD["State"]
+    SA --> WA1["workspace main"]
+    SA --> WA2["workspace beam_1"]
+    WA1 --> T1(["tab 1"])
+    WA1 --> T2(["tab 2"])
+    WA2 --> T3(["tab 3"])
+```
+
+| Level | What it is |
+|---|---|
+| App + plugins | one object each, shared by every session: settings, callbacks, links between plugins |
+| `Session` | one client: its id, when it was last seen, its open tabs, and its `State` |
+| `State` | everything that client has: workspaces, registries, actions, the plugins' data |
+| `Workspace` | one view of that client (`main`, `beam_1`, ...), shown in one or more tabs |
+| Connection | one WebSocket; it comes and goes |
+
+A session is not a workspace: it has all the App's features, several workspaces included.
+
+### The default session
+
+There is always a **default session**, which never expires. Until sessions are switched on,
+every client is in it, so an App has one `State` as before. What is added outside of any
+session (at startup, in `app.py`) goes into the default session's `State` and is
+**everyone's**: every session gets the buttons and actions registered there, and a shared
+callback runs with the clicking session bound.
+
+### Finding the current session
+
+The App binds a message's session and workspace while it handles it (a `ContextVar`), so
+code anywhere below it (a plugin's handler, a UI callback) reaches them without being
+handed them:
+
+```python
+from compas_threejs.viewer import current_session, current_state, current_workspace
+
+def on_click():
+    session = current_session()      # the client whose message this is
+    state = current_state()          # session.state
+    workspace = current_workspace()  # the tab's workspace
+```
+
+Outside of a client's message (at startup, in a thread) these raise `NoSession` rather than
+guess: acting on the wrong client's data is worse than an error. `app.sessions.current()`
+is the bound session or, outside of one, the default one.
+
+A thread or timer doesn't inherit the binding. Start it with `Session.bind`:
+
+```python
+threading.Thread(target=current_session().bind(work)).start()
+```
+
+### Where sessions are kept
+
+```mermaid
+flowchart LR
+    SM["SessionManager<br/>live sessions and their State,<br/>in this process"] -- create, touch, expire --> Store["SessionStore<br/>records: id, created, last seen"]
+    Store --- Mem["MemorySessionStore<br/>(default)"]
+    Store --- Redis["RedisSessionStore<br/>pip install compas_threejs[sessions]"]
+```
+
+A `State` holds live Python objects (geometry, a model), which can't be stored in Redis.
+So the **records** of sessions go in a `SessionStore`, which expires them by itself, and
+the live sessions stay in the server's memory. A session whose record exists but isn't
+live here (the server restarted) starts again with an empty `State`.
+
+```python
+app = App(session_store=RedisSessionStore("redis://localhost:6379/0"), session_timeout=30 * 60)
+```
+
+`docker compose up -d redis` starts one for development and tests (`docker-compose.yml`).
