@@ -1,8 +1,25 @@
 # Sessions
 
-One running App can serve several clients at once, each with its own data, while `app.py`
-and the plugins stay one instance for everyone. Each client is a **session** with its own
-**`State`**.
+With `App(sessions=True)`, one running App serves several people at once, each with their
+own scene, workspaces and plugin data, while `app.py` and the plugins stay one instance
+for everyone. Each browser is a **session** with its own **`State`**.
+
+```mermaid
+flowchart TB
+    App["App + plugins: one instance, the same code for everyone"]
+    subgraph A["session A: browser A"]
+        A1(["tab 1"])
+        A2(["tab 2"])
+    end
+    subgraph B["session B: browser B"]
+        B1(["tab"])
+    end
+    D[("default session: everyone's<br/>what app.py adds at startup")]
+    App --- A
+    App --- B
+    A -. sees .-> D
+    B -. sees .-> D
+```
 
 ## State: everything a client has
 
@@ -162,3 +179,90 @@ startup reaches every session, and is replayed to new ones.
 
 So data that is the same for every client (a clock, a shared feed) is sent from outside a
 session: at startup, or from a thread the plugin starts.
+
+## Turning sessions on
+
+```python
+app = App(sessions=True)
+
+app.add_geometry(Box(1))  # at startup: everyone's
+
+def add_sphere():
+    # runs for the browser that clicked: into its own main workspace
+    app.add_geometry(Sphere(0.3))
+
+app.add_ui_element(Button("Add a sphere", action=add_sphere))
+app.start()
+```
+
+With `sessions=True`, each browser gets its own session, found from a cookie. Without it
+(the default), every client shares the default session, as before.
+
+### How a request finds its session
+
+```mermaid
+sequenceDiagram
+    participant B as Browser or Remote
+    participant M as SessionMiddleware
+    participant S as app.sessions
+    participant H as Handler (UI callback, plugin)
+    B->>M: HTTP request or /ws handshake, cookie compas_threejs_session
+    M->>S: get(id)
+    alt no cookie, unknown or expired
+        S-->>M: a new session
+        M-->>B: Set-Cookie
+    end
+    M->>M: authorize_session callbacks (403 if one refuses)
+    M->>H: the session bound for the call
+    H->>H: current_session(), app.main, plugin data
+```
+
+- One ASGI middleware for HTTP and the WebSocket, so plugin routes answer for the asking
+  session too.
+- The cookie is `compas_threejs_session`: a random id (`secrets.token_urlsafe`),
+  `HttpOnly`, `SameSite=Lax`. A forged or expired one gets a new session.
+- **The page and its WebSocket must use the same host name** (`127.0.0.1` or `localhost`,
+  not one of each): the cookie belongs to one.
+- Two tabs of one browser share a session; a private window or another browser gets its own.
+- No change in the frontend: the cookie travels by itself.
+
+### A Python client
+
+A `Remote` joins a session with its id; without one, it gets a new, empty session:
+
+```python
+remote = Remote(session=session_id)
+```
+
+### Who may use a session
+
+Logging in is the host application's job. It says who may use a session with
+`authorize_session`; a falsy answer refuses the request (403):
+
+```python
+@app.authorize_session
+def allowed(connection, session):  # connection: a starlette HTTPConnection
+    return "user" in connection.cookies
+```
+
+### Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open: first request without a valid cookie
+    Open --> Idle: last tab closed
+    Idle --> Open: a tab reconnects (same session, state replayed)
+    Idle --> Ended: session_timeout passed (default 30 minutes), swept
+    Ended --> [*]: its State and kept messages are dropped
+```
+
+### Trying it
+
+```bash
+python examples/sessions.py
+```
+
+Open the viewer in two browsers (or a normal and a private window): the box added at
+startup is in both; "Add a sphere" adds one for the clicking browser only. With the
+session records in Redis, in Docker: `docker compose up --build`, then open
+http://127.0.0.1:9001.

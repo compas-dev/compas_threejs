@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added sessions, still one for every client: `Session`, `SessionManager` (`App.sessions`, with a default session), `current_session`, `current_state`, `current_workspace`, `NoSession`, `Session.bind` for threads.
 * Added `SessionStore`, `MemorySessionStore` and `RedisSessionStore` (extra `sessions`), `App(session_store=..., session_timeout=...)`, and a `docker-compose.yml` with Redis.
 * Added `ConnectionManager`: open WebSockets and replayed messages by session and workspace.
+* Added `App(sessions=True)`: each browser its own session, found from the cookie `compas_threejs_session` (`SessionMiddleware`, HTTP and WebSocket). Added `App.authorize_session`, `Remote(session=...)`, expiry of idle sessions, `examples/sessions.py` and a Docker setup.
 
 ### Changed
 
