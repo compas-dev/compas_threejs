@@ -1,2 +1,2 @@
-compas
+compas>=3,<4
 compas_pb>=1,<2
