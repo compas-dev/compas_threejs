@@ -366,10 +366,11 @@ So a plugin written for sessions also runs unchanged in a script without them.
 2. **Decide where a session starts:** empty, or from what `app.py` set up
    (`inherit_state`, `inherit=`). Copy everyone's value; don't share it.
 3. **Change everyone's geometry through `State.own`** (or `own_material`), never in place.
-4. **Threads and timers have no session.** Start them with `current_session().bind(fn)`, or
-   let them touch only shared data and use `send_everyone`.
+4. **Threads and timers have no session.** Start one with `current_session().bind(fn)` for
+   one client's work. One started outside of any session works on shared data, and its
+   `send_all` reaches everyone.
 5. **Choose the reach on purpose.** Inside a handler, `send_all` reaches this session; what
-   is the same for everyone (a clock, the weather) goes with `send_everyone`.
+   is the same for everyone (a clock, a shared feed) is sent from outside a session.
 6. **Use the hooks.** `new_session(session)` and `end_session(session)` run with the session
    bound; free files, models and caches in `end_session`.
 7. **HTTP routes are per session too.** The session is bound for plugin routes, so a route
@@ -399,7 +400,6 @@ The plugins of `compas_threejs_plugins` and `compas_threejs_timber`, as adapted 
 | IO | last imported meshes | no |
 | Layers | layers (shown, ghosted, colors, locked, isolated), objects; restyling copies the material | yes |
 | Draw | drawn, deleted, claimed objects, edits, history, snap and lengths settings | settings |
-| Weather | nothing: the weather is everyone's, sent with `send_everyone` | - |
 | Pixels, Wizard | nothing: app settings | - |
 | Timber, its editors | the model and everything shown of it, element apps, drafts | its own copy of the model, made on the session's first Timber action |
 
