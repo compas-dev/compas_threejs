@@ -5,7 +5,6 @@ from rich.console import Console
 
 from .session import bind_workspace
 from .session import bound_workspace
-from .state import DEFAULT_SESSION_ID
 
 console = Console()
 
@@ -207,15 +206,11 @@ class Plugin:
         """Like `send`, to every workspace - for state the plugin shares between browser tabs.
 
         Inside a session (handling a client's message) that is every workspace of that
-        session; outside of one (at startup, in `attached`), every workspace of every session.
+        session; outside of one (at startup, in `attached`, in a thread the plugin started),
+        every workspace of every session - so what is the same for everyone is sent from there.
         A keyed message is also replayed to tabs opened later.
         """
         self._send(action_name, data, key, None)
-
-    def send_everyone(self, action_name, data=None, *, key=None):
-        """Like `send_all`, to every workspace of every session, even from inside a session -
-        for what is the same for everyone (the weather)."""
-        self._send(action_name, data, key, None, session_id=DEFAULT_SESSION_ID)
 
     def notify(self, message, kind="info", *, workspace=None, key=None, progress=None):
         """Shows `message` to the user for a moment, at the bottom of the view.

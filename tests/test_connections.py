@@ -129,10 +129,6 @@ class Talker(Plugin):
     def tell_all(self, data, workspace):
         self.send_all("told", data, key="told")
 
-    @action("tell_everyone")
-    def tell_everyone(self, data, workspace):
-        self.send_everyone("news", data)
-
 
 def plugin_message(frame):
     return [compas_pb.pb_load_bts(message) for message in unpack(frame)]
@@ -194,14 +190,6 @@ def test_send_all_reaches_every_workspace_of_the_session_only(live):
         assert plugin_message(a_beam.receive_bytes())[0]["data"] == "a's"
         say(b, "tell_all", "b's")
         assert plugin_message(b.receive_bytes())[0]["data"] == "b's"
-
-
-def test_send_everyone_reaches_every_session(live):
-    app, sessions, open_tab = live
-    with open_tab("a") as a, open_tab("b") as b:
-        say(a, "tell_everyone", "sunny")
-        assert plugin_message(a.receive_bytes())[0]["data"] == "sunny"
-        assert plugin_message(b.receive_bytes())[0]["data"] == "sunny"
 
 
 def test_outside_a_session_send_all_reaches_everyone(live):

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `compas_threejs.viewer.State`: a client's workspaces and the registries of what they show (geometry, materials, metadata, object actions, buttons, actions), in one place. `Workspace.state` is the `State` it registers into.
 * Added sessions, still one for every client: `Session`, `SessionManager` (`App.sessions`, with a default session), `current_session`, `current_state`, `current_workspace`, `NoSession`, `Session.bind` for threads.
 * Added `SessionStore`, `MemorySessionStore` and `RedisSessionStore` (extra `sessions`), `App(session_store=..., session_timeout=...)`, and a `docker-compose.yml` with Redis.
-* Added `ConnectionManager`: open WebSockets and replayed messages by session and workspace. Added `Plugin.send_everyone`.
+* Added `ConnectionManager`: open WebSockets and replayed messages by session and workspace.
 
 ### Changed
 

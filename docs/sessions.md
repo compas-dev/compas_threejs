@@ -158,5 +158,7 @@ startup reaches every session, and is replayed to new ones.
 |---|---|---|
 | `Workspace.add_geometry(...)`, `send(..., workspace=w)` | that workspace's tabs | that workspace's tabs |
 | `Plugin.send_all(...)` | every workspace of this session | everyone |
-| `Plugin.send_everyone(...)` | everyone | everyone |
 | `Plugin.notify(..., workspace="all")` | every tab of this session | everyone |
+
+So data that is the same for every client (a clock, a shared feed) is sent from outside a
+session: at startup, or from a thread the plugin starts.
