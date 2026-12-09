@@ -1,0 +1,40 @@
+name: codemap
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Share the docs deployment's lock on gh-pages, so the two never push at once.
+concurrency:
+  group: gh-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  codemap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the history: churn, co-change, hotspots, owners
+      - uses: gramaziokohler/codemap@main
+        with:
+          config: .github/codemap.toml
+          out: codemap
+      - name: Publish to gh-pages under /codemap
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git fetch origin gh-pages
+          git worktree add ../gh-pages origin/gh-pages
+          rm -rf ../gh-pages/codemap
+          cp -r codemap ../gh-pages/codemap
+          cd ../gh-pages
+          git add codemap
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "codemap: ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages
