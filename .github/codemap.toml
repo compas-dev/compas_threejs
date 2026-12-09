@@ -1,0 +1,12 @@
+title = "compas_threejs"
+rooms = 16
+
+include = ["*.py", "*.ts", "*.tsx", "*.js", "*.mjs"]
+exclude = [
+  "docs/*", "tests/*", "*/tests/*", "*/test_*.py", "*/node_modules/*", "*/build/*", "build/*", "site/*",
+  "*/static/*", "*.min.js", "vendor/*",
+]
+
+[index]
+python = ["."]
+setup = ["uv sync"]

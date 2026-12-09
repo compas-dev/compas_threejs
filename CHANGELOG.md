@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added a [codemap](https://github.com/gramaziokohler/codemap) of the code base, published to `/codemap` on the docs site on every push to `main`.
+
 ### Changed
 
 ### Removed
