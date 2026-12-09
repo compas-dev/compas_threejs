@@ -45,9 +45,9 @@ class NoSession(LookupError):
 class Session:
     """One client of the App - a browser, with all its tabs, or a `Remote` - and its `State`."""
 
-    def __init__(self, session_id: str, created: Optional[float] = None):
+    def __init__(self, session_id: str, created: Optional[float] = None, shared: Optional[State] = None):
         self.id = session_id
-        self.state = State(session_id)
+        self.state = State(session_id, shared)
         self.created = created if created is not None else time.time()
         self.last_seen = self.created
         self.connections = 0
@@ -165,7 +165,7 @@ class SessionManager:
         """A new session, with a fresh, unguessable id."""
         session_id = secrets.token_urlsafe(32)
         record = self.store.create(session_id, self.timeout)
-        session = Session(session_id, record["created"])
+        session = Session(session_id, record["created"], self.default.state)
         with self._lock:
             self._live[session_id] = session
         self._started(session)
@@ -192,7 +192,7 @@ class SessionManager:
             session = self._live.get(session_id)
             started = session is None
             if started:
-                session = self._live[session_id] = Session(session_id, record["created"])
+                session = self._live[session_id] = Session(session_id, record["created"], self.default.state)
         if started:
             self._started(session)
         return session

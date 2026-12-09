@@ -5,10 +5,80 @@ from rich.console import Console
 
 from .session import bind_workspace
 from .session import bound_workspace
+from .state import State
 
 console = Console()
 
 NOTICE_KINDS = ("info", "success", "warning", "error")
+
+
+class per_session:
+    """A plugin attribute kept per session - each client its own value - declared on the class::
+
+        class Draw(Plugin):
+            _history = per_session(None)  # each session starts with None
+            _deleted = per_session(dict)  # ... with a new dict
+            _unsnappable = per_session(set, inherit=set)  # ... with a copy of everyone's
+
+    Read and set like any attribute; the value is the current session's (see `Plugin.state`):
+    outside of a session, everyone's, and before the plugin is added to an App, its own,
+    which becomes everyone's then.
+
+    Parameters
+    ----------
+    default : callable or value
+        What a session starts with: called if callable (a class: a new one), else the value
+        itself - use a callable for anything mutable.
+    inherit : callable or bool, optional
+        How a session starts from everyone's value instead: ``inherit(everyone's)`` - e.g.
+        ``set`` or ``list`` for a copy - or True for everyone's value itself (for values that
+        are replaced, not changed: a bool, a tuple, None).
+    """
+
+    def __init__(self, default=None, *, inherit=None):
+        self.default = default
+        self.inherit = inherit
+        self.name = None
+
+    def __set_name__(self, owner, name):
+        self.name = name
+
+    def __get__(self, plugin, owner=None):
+        if plugin is None:
+            return self
+        state = plugin._session_state()
+        with state.lock:
+            fields = state.plugin_fields.setdefault(plugin.name, {})
+            if self.name in fields:
+                return fields[self.name]
+        value = self._start(plugin, state)
+        with state.lock:
+            return fields.setdefault(self.name, value)
+
+    def __set__(self, plugin, value):
+        state = plugin._session_state()
+        with state.lock:
+            state.plugin_fields.setdefault(plugin.name, {})[self.name] = value
+
+    def _start(self, plugin, state):
+        if self.inherit and state.shared is not None:
+            everyone = self._everyone(plugin, state.shared)
+            return everyone if self.inherit is True else self.inherit(everyone)
+        return self.default() if callable(self.default) else self.default
+
+    def everyone(self, plugin):
+        """`plugin`'s value for everyone: the default session's - what app.py set up - however
+        the current session's is."""
+        plugin._session_state()  # takes in what was set before the plugin was added to an App
+        shared = plugin.app.sessions.default.state if plugin.app else plugin._unattached_state()
+        return self._everyone(plugin, shared)
+
+    def _everyone(self, plugin, shared):
+        with shared.lock:
+            fields = shared.plugin_fields.setdefault(plugin.name, {})
+            if self.name not in fields:
+                fields[self.name] = self.default() if callable(self.default) else self.default
+            return fields[self.name]
 
 
 def action(name):
@@ -68,10 +138,10 @@ class Plugin:
         self._hidden = set()
         self._disabled = set()
         for attribute in dir(type(self)):
-            method = getattr(self, attribute, None)
-            name = getattr(method, "_plugin_action", None)
+            # Looked up on the class: an instance lookup would run properties (`state`).
+            name = getattr(getattr(type(self), attribute, None), "_plugin_action", None)
             if name:
-                self._handlers.setdefault(name, []).append(method)
+                self._handlers.setdefault(name, []).append(getattr(self, attribute))
 
     @property
     def static_dir(self):
@@ -131,34 +201,133 @@ class Plugin:
         except Exception:
             console.print_exception()
 
+    # ---- PER SESSION -------------------------------------------------------------------------
+
+    def session_state(self):
+        """This plugin's data for a new session - what `state` starts as. None by default.
+
+        The plugin is one object for every client: what belongs to one client goes here,
+        not on ``self``::
+
+            def session_state(self):
+                return {"views": []}
+
+
+            @action("save")
+            def save(self, data, workspace):
+                self.state["views"].append(data)
+        """
+        return None
+
+    def inherit_state(self, everyone):
+        """This plugin's data for a new session, from `everyone`'s - the default session's,
+        what app.py set up at startup. By default a fresh `session_state()`, not depending on
+        it; a plugin whose clients start from what everyone has (objects locked at startup)
+        returns a copy of it instead."""
+        return self.session_state()
+
+    @property
+    def state(self):
+        """This plugin's data for the current session (see `session_state`): the client whose
+        message is being handled; outside of one, the default session's - everyone's. Before
+        the plugin is added to an App, its own, which becomes everyone's then. Can be replaced."""
+        return self._part(self._session_state())
+
+    @state.setter
+    def state(self, value):
+        state = self._session_state()
+        with state.lock:
+            state.plugins[self.name] = value
+
+    @property
+    def everyone(self):
+        """This plugin's data for everyone: the default session's (see `inherit_state`)."""
+        self._session_state()  # takes in what was set before the plugin was added to an App
+        if not self.app:
+            return self._part(self._unattached_state())
+        return self._part(self.app.sessions.default.state)
+
+    def _part(self, state):
+        """This plugin's part of `state`, made the first time."""
+        if state.shared is not None:
+            everyone = self._part(state.shared)
+        with state.lock:
+            if self.name not in state.plugins:
+                state.plugins[self.name] = self.session_state() if state.shared is None else self.inherit_state(everyone)
+            return state.plugins[self.name]
+
+    def _session_state(self):
+        if not self.app:
+            return self._unattached_state()
+        default = self.app.sessions.default.state
+        unattached = getattr(self, "_unattached", None)
+        if unattached is not None and (self.name in unattached.plugins or self.name in unattached.plugin_fields):
+            # Set before the plugin was added to an App: it is everyone's now.
+            with default.lock:
+                if self.name in unattached.plugins:
+                    default.plugins.setdefault(self.name, unattached.plugins.pop(self.name))
+                if self.name in unattached.plugin_fields:
+                    fields = default.plugin_fields.setdefault(self.name, {})
+                    for key, value in unattached.plugin_fields.pop(self.name).items():
+                        fields.setdefault(key, value)
+        return self.app.sessions.current().state
+
+    def _unattached_state(self):
+        if getattr(self, "_unattached", None) is None:
+            self._unattached = State()
+        return self._unattached
+
+    def new_session(self, session):
+        """Called when a session starts - a new client - with it bound. See `session_state`."""
+
+    def end_session(self, session):
+        """Called when a session ends (it expired), with it bound: its `state` is dropped next."""
+
+    # ---- BUTTONS --------------------------------------------------------------------------------
+
+    def _buttons(self):
+        """(hidden, disabled) where they're changed now: the current session's own - starting
+        as everyone's - or, outside of one, everyone's."""
+        if not self.app:
+            return self._hidden, self._disabled
+        state = self.app.sessions.current().state
+        if state.shared is None:
+            return self._hidden, self._disabled
+        with state.lock:
+            if self.name not in state.plugin_buttons:
+                state.plugin_buttons[self.name] = (set(self._hidden), set(self._disabled))
+            return state.plugin_buttons[self.name]
+
     @property
     def hidden(self):
-        """The ids of the hidden groups and buttons."""
-        return frozenset(self._hidden)
+        """The ids of the hidden groups and buttons - for the current session (see `hide`)."""
+        return frozenset(self._buttons()[0])
 
     @property
     def disabled(self):
-        """The ids of the disabled groups and buttons."""
-        return frozenset(self._disabled)
+        """The ids of the disabled groups and buttons - for the current session (see `hide`)."""
+        return frozenset(self._buttons()[1])
 
     def hide(self, *ids):
-        """Hides these groups or buttons."""
-        self._hidden.update(self._known(ids))
+        """Hides these groups or buttons: for the session whose message is being handled, or,
+        outside of one (at startup), for everyone."""
+        self._buttons()[0].update(self._known(ids))
         self.send_buttons()
 
     def show(self, *ids):
-        """Shows these groups or buttons again."""
-        self._hidden.difference_update(self._known(ids))
+        """Shows these groups or buttons again (for whom: see `hide`)."""
+        self._buttons()[0].difference_update(self._known(ids))
         self.send_buttons()
 
     def disable(self, *ids):
-        """Greys out these groups or buttons; their clicks and shortcuts do nothing."""
-        self._disabled.update(self._known(ids))
+        """Greys out these groups or buttons; their clicks and shortcuts do nothing (for whom:
+        see `hide`)."""
+        self._buttons()[1].update(self._known(ids))
         self.send_buttons()
 
     def enable(self, *ids):
-        """Enables these groups or buttons again."""
-        self._disabled.difference_update(self._known(ids))
+        """Enables these groups or buttons again (for whom: see `hide`)."""
+        self._buttons()[1].difference_update(self._known(ids))
         self.send_buttons()
 
     def _known(self, ids):
@@ -187,7 +356,9 @@ class Plugin:
         """Sends every workspace which groups and buttons are hidden or disabled; kept for browsers that connect later."""
         if not self.app:
             return  # sent when the plugin is added to an App
-        message = {"dispatch": "plugin_buttons", "plugin": self.name, "hidden": sorted(self._hidden), "disabled": sorted(self._disabled)}
+        hidden, disabled = self._buttons()
+        message = {"dispatch": "plugin_buttons", "plugin": self.name, "hidden": sorted(hidden), "disabled": sorted(disabled)}
+        # To every workspace of the current session (or everyone's), replayed after everyone's.
         self.app.outbox.send_bytes(compas_pb.pb_dump_bts(message), f"plugin/{self.name}/buttons", persist=True, workspace_id=None)
 
     def send(self, action_name, data=None, *, workspace=None, key=None):
