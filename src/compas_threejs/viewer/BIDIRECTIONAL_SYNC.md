@@ -286,7 +286,7 @@ confidence, also spin up a real `AppServer` and confirm the served
 names — the frontend build must be rebuilt and synced into
 `src/compas_threejs/viewer/frontend/` (run `invoke sync-frontend` against a
 local `compas_threejs_ts` checkout, or `invoke pre-build` for the pinned
-release version; see `FRONTEND_WORKFLOW.md`) before any of this is
+release version; see "The Built Frontend" in `CONTRIBUTING.md`) before any of this is
 reachable from a real browser session.
 
 `Workspace.transform_geometry` does have automated coverage:
