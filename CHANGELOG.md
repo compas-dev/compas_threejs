@@ -10,8 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 * Added a [codemap](https://github.com/gramaziokohler/codemap) of the code base, published to `/codemap` on the docs site on every push to `main`.
+* Added `compas_threejs.viewer.State`: a client's workspaces and the registries of what they show (geometry, materials, metadata, object actions, buttons, actions), in one place. `Workspace.state` is the `State` it registers into.
+* Added sessions, still one for every client: `Session`, `SessionManager` (`App.sessions`, with a default session), `current_session`, `current_state`, `current_workspace`, `NoSession`, `Session.bind` for threads.
+* Added `SessionStore`, `MemorySessionStore` and `RedisSessionStore` (extra `sessions`), `App(session_store=..., session_timeout=...)`, and a `docker-compose.yml` with Redis.
+* Added `ConnectionManager`: open WebSockets and replayed messages by session and workspace.
+* Added `App(sessions=True)`: each browser its own session, found from the cookie `compas_threejs_session` (`SessionMiddleware`, HTTP and WebSocket). Added `App.authorize_session`, `Remote(session=...)`, expiry of idle sessions, `examples/sessions.py` and a Docker setup.
+* Added copies on edit: a session changing an object added at startup gets its own copy (`State.own`, `State.own_material`).
+* Added plugin data per session: `Plugin.session_state`, `Plugin.inherit_state`, `Plugin.state`, `Plugin.everyone`, `Plugin.new_session`, `Plugin.end_session`, and `per_session` for plugin attributes.
 
 ### Changed
+
+* Changed `App.workspaces` and the `Inbox` registries (`geometry_registry`, `buttons`, ...) into views onto the App's `State`.
+* Changed `App.on_message` to bind the message's session and workspace for every message, not only plugin messages. Buttons and actions registered in `app.py` are every session's.
+* Changed `Plugin.send_all` and `Plugin.notify(workspace="all")` to reach the current session's tabs from inside a session, and everyone outside of one.
+* Changed `Plugin.hide`, `show`, `disable` and `enable` to act on the current session inside one, and on everyone outside.
 
 ### Removed
 
@@ -75,7 +87,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Bumped `compas-pb` to 1.2.0 (within the existing `>=1,<2` constraint), matching the version the bundled frontend's `compas-pb-ts` was upgraded to.
 - Fixed `Workspace.remove_object()` never clearing an object's `Inbox`-side registrations (`geometry_registry`, `metadata_registry`, `object_actions_registry`, the guid-keyed `buttons` callback map, and a removed `Brep`'s `brep_viewmesh_registry` entry) - only the `Outbox`'s persisted material/visibility slots were forgotten, so any workflow that repeatedly removes and re-adds objects under the same guid (e.g. a viewer that rebuilds part of its own scene, or an object action whose geometry gets refreshed to pick up a new default value) leaked a growing set of stale entries, unbounded, for the life of the process.
-- The bundled frontend is no longer committed to the repository. It's now built automatically at release time from the `compas_threejs_ts` version pinned in `FRONTEND_VERSION`, via a new `invoke pre-build` task wired into the release pipeline (`run-prebuild` on `prepare-release@v1`). `pip install compas_threejs` still requires no Node.js. See `FRONTEND_WORKFLOW.md`.
+- The bundled frontend is no longer committed to the repository. It's now built automatically at release time from the `compas_threejs_ts` version pinned in `FRONTEND_VERSION`, via a new `invoke pre-build` task wired into the release pipeline (`run-prebuild` on `prepare-release@v1`). `pip install compas_threejs` still requires no Node.js. See "The Built Frontend" in `CONTRIBUTING.md`.
 
 ### Removed
 
