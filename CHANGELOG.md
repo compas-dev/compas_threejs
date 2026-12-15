@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Preserve Brep display-mesh GUIDs on updates so regeneration replaces the existing object and removal remains reliable.
 - Do not persist transform deltas already incorporated into geometry snapshots, preventing double transforms after reconnect.
+- Require `compas_pb` 1.3, which encodes Gaussian splats, and `compas_brep` 1.0, the first release for COMPAS 3.
 
 ### Fixed
 

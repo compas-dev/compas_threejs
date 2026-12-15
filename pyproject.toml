@@ -28,8 +28,8 @@ classifiers = [
 ]
 dependencies = [
     "compas>=3,<4",
-    "compas-pb>=1,<2",
-    "compas_brep[occ]",
+    "compas-pb>=1.3,<2",
+    "compas_brep[occ]>=1,<2",
     "websockets",
     "fastapi",
     "uvicorn",
