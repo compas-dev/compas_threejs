@@ -27,9 +27,9 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
 ]
 dependencies = [
-    "compas",
-    "compas-pb>=1,<2",
-    "compas_brep[occ]",
+    "compas>=3,<4",
+    "compas-pb>=1.3,<2",
+    "compas_brep[occ]>=1,<2",
     "websockets",
     "fastapi",
     "uvicorn",

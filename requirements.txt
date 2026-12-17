@@ -1,2 +1,2 @@
-compas
-compas_pb>=1,<2
+compas>=3,<4
+compas_pb>=1.3,<2

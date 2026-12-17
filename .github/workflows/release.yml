@@ -17,7 +17,7 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
-      - uses: compas-dev/compas-actions/release-check@v1
+      - uses: compas-dev/compas-actions/release-check@v2
         id: release
 
   build:
@@ -25,10 +25,11 @@ jobs:
     if: needs.release.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: compas-dev/compas-actions/ci@v1
+      - uses: compas-dev/compas-actions/ci@v2
         with:
           python-version: "3.11"
           management-tool: uv
+          extras: dev
           invoke-tasks: lint test
 
   prepare:
@@ -39,10 +40,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: compas-dev/compas-actions/prepare-release@v1
+      - uses: compas-dev/compas-actions/prepare-release@v2
         with:
           python-version: "3.11"
-          management-tool: uv
+          extras: dev
           run-prebuild: "true"
 
   publish:
@@ -69,7 +70,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: compas-dev/compas-actions/github-release@v1
+      - uses: compas-dev/compas-actions/github-release@v2
         with:
           github-token: ${{ github.token }}
           tag-name: ${{ needs.release.outputs.tag }}
@@ -82,7 +83,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: compas-dev/compas-actions/docs@v1
+      - uses: compas-dev/compas-actions/docs@v2
         with:
           deploy: true
           version: ${{ needs.release.outputs.version }}

@@ -9,7 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Workspace.add_geometry` accepts `compas.geometry.GaussianSplats`, which compas_pb sends as an SPZ file and the frontend renders with Spark.
+- Real COMPAS 3 backend fixture for the companion TypeScript browser integration suite.
+
 ### Changed
+
+- Preserve Brep display-mesh GUIDs on updates so regeneration replaces the existing object and removal remains reliable.
+- Do not persist transform deltas already incorporated into geometry snapshots, preventing double transforms after reconnect.
+- Require `compas_pb` 1.3, which encodes Gaussian splats, and `compas_brep` 1.0, the first release for COMPAS 3.
+- Moved the workflows to `compas-actions@v2`, which installs from the locked `uv.lock` and fails CI when the lock is out of date.
+
+### Fixed
+
+* Fixed adding and updating a core `Brep`, which called the nonexistent `Brep.to_tesselation` instead of converting `Brep.to_tessellation()` to a mesh.
 
 ### Removed
 
